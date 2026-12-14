@@ -4,6 +4,13 @@ const message = document.querySelector("#message");
 const progress = document.querySelector("#progress");
 const result = document.querySelector("#result");
 const submit = document.querySelector("#submit");
+const cloudNotice = document.querySelector("#cloud-notice");
+
+if (!["localhost", "127.0.0.1"].includes(location.hostname)) {
+  cloudNotice.hidden = false;
+  submit.disabled = true;
+  submit.title = "Backend downloader belum dihosting";
+}
 
 const poll = async (id) => {
   const response = await fetch(`/api/downloads/${id}`);

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
+    "build": "node -e \"console.log('Static Vercel site ready in public/')\"",
     "check": "tsc --noEmit"
   },
   "dependencies": {
