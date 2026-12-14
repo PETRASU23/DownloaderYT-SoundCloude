@@ -57,7 +57,7 @@ export async function downloadAndProcess({
       mode === "fast" ? "aresample=48000,asetrate=120000,aresample=48000" : "anull",
       // Preset reverb: decay 1.2s, density .65, diffusion .75, dry 0 dB, wet -12 dB,
       // high -4 dB and low -2 dB are approximated with FFmpeg's native filters.
-      "aecho=0.8:0.88:72|145|290|580:0.26|0.19|0.13|0.08",
+      "aecho=0.8:0.45:80|160:0.10|0.06",
       "equalizer=f=180:t=q:w=1:g=-2,equalizer=f=5000:t=q:w=1:g=-4",
     ].join(",");
     onProgress({ phase: "processing", percent: Math.round((i / sourceFiles.length) * 100), detail: `Mengonversi ${i + 1}/${sourceFiles.length} ke OGG…` });
