@@ -35,7 +35,8 @@ export async function downloadAndProcess({
   onProgress({ phase: "downloading", percent: 0, detail: "Mengambil audio…" });
   await command(ytdlpPath, [
     "--yes-playlist", "--ignore-errors", "--no-warnings", "--newline",
-    "--extract-audio", "--audio-format", "ogg", "--audio-quality", "0",
+    // yt-dlp accepts the Vorbis codec name; FFmpeg writes it into an .ogg container.
+    "--extract-audio", "--audio-format", "vorbis", "--audio-quality", "0",
     "--ffmpeg-location", ffmpegPath, "-o", template, url,
   ], destination, (line) => {
     const match = line.match(/(\d{1,3}(?:\.\d+)?)%/);
