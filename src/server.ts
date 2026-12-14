@@ -24,7 +24,19 @@ const app = Fastify({ logger: true });
 
 type Job = { id: string; state: "queued" | "running" | "done" | "error"; detail: string; percent: number | null; files: string[]; error?: string };
 const jobs = new Map<string, Job>();
-const inputSchema = z.object({ url: z.string().url(), mode: z.enum(["normal", "fast"]) });
+const supportedUrl = z.string().trim().refine((value) => {
+  try {
+    const parsed = new URL(value);
+    const host = parsed.hostname.toLowerCase();
+    return parsed.protocol === "https:" && (
+      host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be" ||
+      host === "soundcloud.com" || host.endsWith(".soundcloud.com")
+    );
+  } catch {
+    return false;
+  }
+}, "Masukkan URL https YouTube atau SoundCloud, bukan lokasi file/folder Windows.");
+const inputSchema = z.object({ url: supportedUrl, mode: z.enum(["normal", "fast"]) });
 
 await mkdir(downloadsRoot, { recursive: true });
 await app.register(cors, {
