@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OGG Fetcher</title><link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main>
+    <p class="eyebrow">YOUTUBE &amp; SOUNDCLOUD</p><h1>Unduh audio OGG.</h1>
+    <p class="intro">Tempel satu tautan lagu atau playlist. Playlist tetap dipisahkan per lagu dan otomatis menjadi ZIP.</p>
+    <form id="form">
+      <label for="url">Tautan video, lagu, atau playlist</label>
+      <input id="url" name="url" required type="url" placeholder="https://…" />
+      <fieldset><legend>Kecepatan</legend>
+        <label class="choice"><input type="radio" name="mode" value="normal" checked /> Normal</label>
+        <label class="choice"><input type="radio" name="mode" value="fast" /> 2.5×</label>
+      </fieldset>
+      <div class="preset"><strong>Reverb aktif</strong><span>Decay 1.2 · Density .65 · Diffusion .75 · Dry 0 dB · Wet −12 dB</span></div>
+      <button id="submit" type="submit">Buat OGG</button>
+    </form>
+    <section id="status" hidden aria-live="polite"><div class="bar"><i id="progress"></i></div><p id="message"></p><a id="result" hidden>Unduh hasil</a></section>
+    <p class="notice">Unduh hanya audio yang Anda miliki atau berhak gunakan.</p>
+  </main><script src="/app.js"></script>
+</body>
+</html>

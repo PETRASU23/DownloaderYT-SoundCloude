@@ -1,0 +1,82 @@
+import "dotenv/config";
+import Fastify from "fastify";
+import fastifyStatic from "@fastify/static";
+import archiver from "archiver";
+import { createReadStream } from "node:fs";
+import { mkdir, readdir, rm, stat } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { downloadAndProcess, type DownloadMode } from "./audio.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const downloadsRoot = path.resolve(root, process.env.DOWNLOAD_DIR || "downloads");
+const ytdlpPath = process.env.YTDLP_PATH || "yt-dlp";
+const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
+const app = Fastify({ logger: true });
+
+type Job = { id: string; state: "queued" | "running" | "done" | "error"; detail: string; percent: number | null; files: string[]; error?: string };
+const jobs = new Map<string, Job>();
+const inputSchema = z.object({ url: z.string().url(), mode: z.enum(["normal", "fast"]) });
+
+await mkdir(downloadsRoot, { recursive: true });
+await app.register(fastifyStatic, { root: path.join(root, "public"), prefix: "/" });
+
+app.post("/api/downloads", async (request, reply) => {
+  const parsed = inputSchema.safeParse(request.body);
+  if (!parsed.success) return reply.code(400).send({ error: "Masukkan URL YouTube atau SoundCloud yang valid." });
+  const id = randomUUID();
+  const job: Job = { id, state: "queued", detail: "Menunggu proses…", percent: 0, files: [] };
+  jobs.set(id, job);
+  const destination = path.join(downloadsRoot, id);
+  void (async () => {
+    try {
+      job.state = "running";
+      job.files = await downloadAndProcess({
+        ...parsed.data, destination, ytdlpPath, ffmpegPath,
+        onProgress: ({ percent, detail }) => { job.percent = percent; job.detail = detail; },
+      });
+      job.state = "done";
+      job.detail = `${job.files.length} file siap diunduh.`;
+    } catch (error) {
+      job.state = "error";
+      job.error = error instanceof Error ? error.message : "Proses gagal.";
+      job.detail = "Proses gagal.";
+    }
+  })();
+  return reply.code(202).send({ id });
+});
+
+app.get("/api/downloads/:id", async (request, reply) => {
+  const id = (request.params as { id: string }).id;
+  const job = jobs.get(id);
+  if (!job) return reply.code(404).send({ error: "Job tidak ditemukan." });
+  return { id: job.id, state: job.state, detail: job.detail, percent: job.percent, count: job.files.length, error: job.error };
+});
+
+app.get("/api/downloads/:id/file", async (request, reply) => {
+  const id = (request.params as { id: string }).id;
+  const job = jobs.get(id);
+  if (!job || job.state !== "done") return reply.code(404).send({ error: "File belum siap." });
+  if (job.files.length > 1) {
+    reply.header("Content-Disposition", 'attachment; filename="playlist-ogg.zip"').type("application/zip");
+    const archive = archiver("zip", { zlib: { level: 9 } });
+    archive.on("error", (error) => reply.raw.destroy(error));
+    for (const file of job.files) archive.file(file, { name: path.basename(file) });
+    void archive.finalize();
+    return reply.send(archive);
+  }
+  const file = job.files[0];
+  const size = (await stat(file)).size;
+  reply.header("Content-Disposition", `attachment; filename="${path.basename(file)}"`).type("audio/ogg").header("Content-Length", size);
+  return reply.send(createReadStream(file));
+});
+
+app.setErrorHandler((error, _request, reply) => {
+  app.log.error(error);
+  reply.code(500).send({ error: "Terjadi kesalahan pada server." });
+});
+
+const port = Number(process.env.PORT || 3000);
+await app.listen({ port, host: "127.0.0.1" });

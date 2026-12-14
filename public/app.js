@@ -1,0 +1,34 @@
+const form = document.querySelector("#form");
+const status = document.querySelector("#status");
+const message = document.querySelector("#message");
+const progress = document.querySelector("#progress");
+const result = document.querySelector("#result");
+const submit = document.querySelector("#submit");
+
+const poll = async (id) => {
+  const response = await fetch(`/api/downloads/${id}`);
+  const job = await response.json();
+  message.textContent = job.error || job.detail;
+  progress.style.width = job.percent === null ? "35%" : `${job.percent}%`;
+  if (job.state === "done") {
+    progress.style.width = "100%";
+    result.hidden = false;
+    result.href = `/api/downloads/${id}/file`;
+    result.textContent = job.count > 1 ? `Unduh ZIP (${job.count} OGG)` : "Unduh OGG";
+    submit.disabled = false;
+    return;
+  }
+  if (job.state === "error") { submit.disabled = false; return; }
+  setTimeout(() => poll(id), 900);
+};
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  status.hidden = false; result.hidden = true; submit.disabled = true;
+  message.textContent = "Menyiapkan unduhan…"; progress.style.width = "0%";
+  const data = Object.fromEntries(new FormData(form));
+  const response = await fetch("/api/downloads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+  const body = await response.json();
+  if (!response.ok) { message.textContent = body.error; submit.disabled = false; return; }
+  poll(body.id);
+});
