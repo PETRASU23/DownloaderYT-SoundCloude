@@ -53,7 +53,8 @@ export async function downloadAndProcess({
     const input = sourceFiles[i];
     const output = outputMode === "dj" ? path.join(destination, `.processed-${i}-%03d.ogg`) : path.join(destination, `.processed-${i}.ogg`);
     const filters = [
-      mode === "fast" ? "atempo=2,atempo=1.25" : "anull",
+      // Sped-up mode: increase playback rate, so 2.5× also raises the pitch.
+      mode === "fast" ? "aresample=48000,asetrate=120000,aresample=48000" : "anull",
       // Preset reverb: decay 1.2s, density .65, diffusion .75, dry 0 dB, wet -12 dB,
       // high -4 dB and low -2 dB are approximated with FFmpeg's native filters.
       "aecho=0.8:0.88:72|145|290|580:0.26|0.19|0.13|0.08",
