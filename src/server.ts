@@ -4,6 +4,7 @@ import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
 import archiver from "archiver";
 import { createReadStream } from "node:fs";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +13,11 @@ import { z } from "zod";
 import { downloadAndProcess, type DownloadMode } from "./audio.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const downloadsRoot = path.resolve(root, process.env.DOWNLOAD_DIR || "downloads");
+const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+const packagedPublic = resourcesPath ? path.join(resourcesPath, "public") : "";
+const publicDir = packagedPublic && existsSync(packagedPublic) ? packagedPublic : path.join(root, "public");
+const defaultDownloadDir = resourcesPath ? path.join(path.dirname(resourcesPath), "downloads") : path.join(root, "downloads");
+const downloadsRoot = path.resolve(process.env.DOWNLOAD_DIR || defaultDownloadDir);
 const ytdlpPath = process.env.YTDLP_PATH || "yt-dlp";
 const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
 const app = Fastify({ logger: true });
@@ -25,7 +30,7 @@ await mkdir(downloadsRoot, { recursive: true });
 await app.register(cors, {
   origin: process.env.ALLOWED_ORIGIN?.split(",").map((origin) => origin.trim()).filter(Boolean) || true,
 });
-await app.register(fastifyStatic, { root: path.join(root, "public"), prefix: "/" });
+await app.register(fastifyStatic, { root: publicDir, prefix: "/" });
 
 app.post("/api/downloads", async (request, reply) => {
   const parsed = inputSchema.safeParse(request.body);
@@ -82,5 +87,11 @@ app.setErrorHandler((error, _request, reply) => {
   reply.code(500).send({ error: "Terjadi kesalahan pada server." });
 });
 
-const port = Number(process.env.PORT || 3000);
-await app.listen({ port, host: "127.0.0.1" });
+export async function startServer(port = Number(process.env.PORT || 3000)) {
+  await app.listen({ port, host: "127.0.0.1" });
+  return port;
+}
+
+export async function stopServer() {
+  await app.close();
+}

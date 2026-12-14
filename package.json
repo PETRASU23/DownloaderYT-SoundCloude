@@ -3,10 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
-    "build": "node -e \"console.log('Static Vercel site ready in public/')\"",
+    "dev": "tsx watch src/cli.ts",
+    "start": "tsx src/cli.ts",
+    "build": "tsc",
+    "desktop": "npm run build && electron .",
+    "package:win": "npm run build && electron-builder --win portable",
     "check": "tsc --noEmit"
   },
   "dependencies": {
@@ -21,7 +24,16 @@
   "devDependencies": {
     "@types/archiver": "^6.0.2",
     "@types/node": "^22.10.1",
+    "electron": "^37.2.6",
+    "electron-builder": "^26.0.12",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
+  },
+  "build": {
+    "appId": "com.petrasu.oggfetcher",
+    "productName": "OGG Fetcher",
+    "files": ["dist/**/*", "electron/**/*", "package.json"],
+    "extraResources": [{ "from": "public", "to": "public" }],
+    "win": { "target": "portable" }
   }
 }

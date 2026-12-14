@@ -19,6 +19,14 @@ npm run dev
 
 Buka `http://127.0.0.1:3000`.
 
+## Aplikasi Desktop Windows
+
+```bash
+npm run desktop
+```
+
+Untuk membuat satu file aplikasi Windows portabel, jalankan `npm run package:win`. Installer/portable executable akan berada di folder `release/`. Aplikasi desktop tetap membutuhkan `yt-dlp` dan FFmpeg pada `PATH`.
+
 ## Vercel
 
 Deployment Vercel yang disertakan adalah versi **frontend/pratinjau statis**. Vercel tidak menyediakan executable `yt-dlp` dan FFmpeg untuk server lokal ini, sehingga tombol unduh sengaja dinonaktifkan di deployment web. Jalankan aplikasi secara lokal untuk memproses audio.
