@@ -35,20 +35,21 @@ export async function downloadAndProcess({
   onProgress({ phase: "downloading", percent: 0, detail: "Mengambil audio…" });
   await command(ytdlpPath, [
     "--yes-playlist", "--ignore-errors", "--no-warnings", "--newline",
-    // yt-dlp accepts the Vorbis codec name; FFmpeg writes it into an .ogg container.
-    "--extract-audio", "--audio-format", "vorbis", "--audio-quality", "0",
-    "--ffmpeg-location", ffmpegPath, "-o", template, url,
+    // Download the source platform's best audio first. FFmpeg converts it to OGG below.
+    "-f", "bestaudio/best", "-o", template, url,
   ], destination, (line) => {
     const match = line.match(/(\d{1,3}(?:\.\d+)?)%/);
     onProgress({ phase: "downloading", percent: match ? Number(match[1]) : null, detail: line });
   });
 
   const entries = await readdir(destination, { withFileTypes: true });
-  const oggs = entries.filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".ogg")).map((entry) => path.join(destination, entry.name));
-  if (!oggs.length) throw new Error("Tidak ada audio OGG yang berhasil dibuat dari tautan ini.");
+  const sourceFiles = entries
+    .filter((entry) => entry.isFile() && !entry.name.endsWith(".part") && !entry.name.startsWith(".processed-"))
+    .map((entry) => path.join(destination, entry.name));
+  if (!sourceFiles.length) throw new Error("Tidak ada audio yang berhasil diambil dari tautan ini.");
 
-  for (let i = 0; i < oggs.length; i++) {
-    const input = oggs[i];
+  for (let i = 0; i < sourceFiles.length; i++) {
+    const input = sourceFiles[i];
     const output = path.join(destination, `.processed-${i}.ogg`);
     const filters = [
       mode === "fast" ? "atempo=2,atempo=1.25" : "anull",
@@ -57,10 +58,10 @@ export async function downloadAndProcess({
       "aecho=0.8:0.88:72|145|290|580:0.26|0.19|0.13|0.08",
       "equalizer=f=180:t=q:w=1:g=-2,equalizer=f=5000:t=q:w=1:g=-4",
     ].join(",");
-    onProgress({ phase: "processing", percent: Math.round((i / oggs.length) * 100), detail: `Memproses ${i + 1}/${oggs.length}…` });
+    onProgress({ phase: "processing", percent: Math.round((i / sourceFiles.length) * 100), detail: `Mengonversi ${i + 1}/${sourceFiles.length} ke OGG…` });
     await command(ffmpegPath, ["-y", "-i", input, "-af", filters, "-c:a", "libvorbis", "-q:a", "6", output], destination);
     await rm(input);
-    const finalName = path.join(destination, path.basename(input));
+    const finalName = path.join(destination, `${path.basename(input, path.extname(input))}.ogg`);
     await import("node:fs/promises").then(({ rename }) => rename(output, finalName));
   }
   onProgress({ phase: "processing", percent: 100, detail: "Selesai diproses" });
