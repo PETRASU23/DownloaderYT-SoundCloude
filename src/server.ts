@@ -1,5 +1,6 @@
 import "dotenv/config";
 import Fastify from "fastify";
+import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
 import archiver from "archiver";
 import { createReadStream } from "node:fs";
@@ -21,6 +22,9 @@ const jobs = new Map<string, Job>();
 const inputSchema = z.object({ url: z.string().url(), mode: z.enum(["normal", "fast"]) });
 
 await mkdir(downloadsRoot, { recursive: true });
+await app.register(cors, {
+  origin: process.env.ALLOWED_ORIGIN?.split(",").map((origin) => origin.trim()).filter(Boolean) || true,
+});
 await app.register(fastifyStatic, { root: path.join(root, "public"), prefix: "/" });
 
 app.post("/api/downloads", async (request, reply) => {

@@ -23,6 +23,8 @@ Buka `http://127.0.0.1:3000`.
 
 Deployment Vercel yang disertakan adalah versi **frontend/pratinjau statis**. Vercel tidak menyediakan executable `yt-dlp` dan FFmpeg untuk server lokal ini, sehingga tombol unduh sengaja dinonaktifkan di deployment web. Jalankan aplikasi secara lokal untuk memproses audio.
 
+Untuk mengaktifkannya dengan backend Render, deploy dari `Dockerfile`, atur `ALLOWED_ORIGIN` ke URL Vercel, lalu isi URL layanan Render pada `public/api-config.js` dan deploy ulang frontend.
+
 ## Batasan penggunaan
 
 Gunakan hanya untuk media yang Anda miliki, berlisensi, atau memiliki izin untuk diunduh. Ketersediaan unduhan tergantung pada dukungan sumber dan pembatasan masing-masing platform.
