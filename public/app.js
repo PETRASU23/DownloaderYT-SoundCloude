@@ -5,12 +5,24 @@ const progress = document.querySelector("#progress");
 const result = document.querySelector("#result");
 const submit = document.querySelector("#submit");
 const cloudNotice = document.querySelector("#cloud-notice");
+const saveDir = document.querySelector("#saveDir");
+const chooseFolder = document.querySelector("#choose-folder");
 const apiBase = window.OGG_FETCHER_API_BASE || "";
 
 if (!["localhost", "127.0.0.1"].includes(location.hostname) && !apiBase) {
   cloudNotice.hidden = false;
   submit.disabled = true;
   submit.title = "Backend downloader belum dihosting";
+}
+
+if (!window.oggFetcher) {
+  chooseFolder.hidden = true;
+  saveDir.placeholder = "Tersedia di aplikasi desktop";
+} else {
+  chooseFolder.addEventListener("click", async () => {
+    const folder = await window.oggFetcher.chooseSaveFolder();
+    if (folder) saveDir.value = folder;
+  });
 }
 
 const poll = async (id) => {
@@ -21,8 +33,14 @@ const poll = async (id) => {
   if (job.state === "done") {
     progress.style.width = "100%";
     result.hidden = false;
-    result.href = `${apiBase}/api/downloads/${id}/file`;
-    result.textContent = job.count > 1 ? `Unduh ZIP (${job.count} OGG)` : "Unduh OGG";
+    if (window.oggFetcher) {
+      result.removeAttribute("href");
+      result.textContent = "Buka folder hasil";
+      result.onclick = (event) => { event.preventDefault(); window.oggFetcher.openSaveFolder(job.destination); };
+    } else {
+      result.href = `${apiBase}/api/downloads/${id}/file`;
+      result.textContent = job.count > 1 ? `Unduh ZIP (${job.count} OGG)` : "Unduh OGG";
+    }
     submit.disabled = false;
     return;
   }

@@ -1,8 +1,17 @@
-const { app, BrowserWindow, dialog } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 let server;
+
+ipcMain.handle("choose-save-folder", async () => {
+  const result = await dialog.showOpenDialog({ title: "Pilih folder untuk menyimpan hasil OGG", properties: ["openDirectory", "createDirectory"] });
+  return result.canceled ? null : result.filePaths[0];
+});
+ipcMain.handle("open-save-folder", async (_event, folder) => {
+  if (typeof folder !== "string" || !path.isAbsolute(folder)) return "Folder hasil tidak valid.";
+  return shell.openPath(folder);
+});
 
 async function createWindow() {
   try {
@@ -15,7 +24,7 @@ async function createWindow() {
       minWidth: 760,
       minHeight: 620,
       title: "OGG Fetcher",
-      webPreferences: { contextIsolation: true, nodeIntegration: false },
+      webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, "preload.cjs") },
     });
     await window.loadURL("http://127.0.0.1:3000");
   } catch (error) {

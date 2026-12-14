@@ -3,6 +3,7 @@ import { mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 
 export type DownloadMode = "normal" | "fast";
+export type OutputMode = "single" | "dj";
 
 export type ProgressEvent = {
   phase: "downloading" | "processing";
@@ -25,9 +26,9 @@ const command = (program: string, args: string[], cwd: string, onLine?: (line: s
   });
 
 export async function downloadAndProcess({
-  url, mode, destination, ytdlpPath, ffmpegPath, onProgress,
+  url, mode, outputMode, destination, ytdlpPath, ffmpegPath, onProgress,
 }: {
-  url: string; mode: DownloadMode; destination: string; ytdlpPath: string; ffmpegPath: string;
+  url: string; mode: DownloadMode; outputMode: OutputMode; destination: string; ytdlpPath: string; ffmpegPath: string;
   onProgress: (event: ProgressEvent) => void;
 }) {
   await mkdir(destination, { recursive: true });
@@ -50,7 +51,7 @@ export async function downloadAndProcess({
 
   for (let i = 0; i < sourceFiles.length; i++) {
     const input = sourceFiles[i];
-    const output = path.join(destination, `.processed-${i}.ogg`);
+    const output = outputMode === "dj" ? path.join(destination, `.processed-${i}-%03d.ogg`) : path.join(destination, `.processed-${i}.ogg`);
     const filters = [
       mode === "fast" ? "atempo=2,atempo=1.25" : "anull",
       // Preset reverb: decay 1.2s, density .65, diffusion .75, dry 0 dB, wet -12 dB,
@@ -59,10 +60,15 @@ export async function downloadAndProcess({
       "equalizer=f=180:t=q:w=1:g=-2,equalizer=f=5000:t=q:w=1:g=-4",
     ].join(",");
     onProgress({ phase: "processing", percent: Math.round((i / sourceFiles.length) * 100), detail: `Mengonversi ${i + 1}/${sourceFiles.length} ke OGG…` });
-    await command(ffmpegPath, ["-y", "-i", input, "-af", filters, "-c:a", "libvorbis", "-q:a", "6", output], destination);
+    const outputArgs = outputMode === "dj" ? ["-f", "segment", "-segment_time", "960", "-reset_timestamps", "1", output] : [output];
+    await command(ffmpegPath, ["-y", "-i", input, "-af", filters, "-c:a", "libvorbis", "-q:a", "6", ...outputArgs], destination);
     await rm(input);
-    const finalName = path.join(destination, `${path.basename(input, path.extname(input))}.ogg`);
-    await import("node:fs/promises").then(({ rename }) => rename(output, finalName));
+    const { rename, readdir } = await import("node:fs/promises");
+    const baseName = path.basename(input, path.extname(input));
+    if (outputMode === "dj") {
+      const pieces = (await readdir(destination)).filter((name) => name.startsWith(`.processed-${i}-`) && name.endsWith(".ogg")).sort();
+      for (let pieceIndex = 0; pieceIndex < pieces.length; pieceIndex++) await rename(path.join(destination, pieces[pieceIndex]), path.join(destination, `${baseName} - DJ ${String(pieceIndex + 1).padStart(2, "0")}.ogg`));
+    } else await rename(output, path.join(destination, `${baseName}.ogg`));
   }
   onProgress({ phase: "processing", percent: 100, detail: "Selesai diproses" });
   return (await readdir(destination)).filter((name) => name.toLowerCase().endsWith(".ogg")).map((name) => path.join(destination, name));

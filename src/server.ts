@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { downloadAndProcess, type DownloadMode } from "./audio.js";
+import { downloadAndProcess, type DownloadMode, type OutputMode } from "./audio.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
@@ -22,7 +22,7 @@ const ytdlpPath = process.env.YTDLP_PATH || "yt-dlp";
 const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
 const app = Fastify({ logger: true });
 
-type Job = { id: string; state: "queued" | "running" | "done" | "error"; detail: string; percent: number | null; files: string[]; error?: string };
+type Job = { id: string; state: "queued" | "running" | "done" | "error"; detail: string; percent: number | null; files: string[]; destination: string; error?: string };
 const jobs = new Map<string, Job>();
 const supportedUrl = z.string().trim().refine((value) => {
   try {
@@ -36,7 +36,7 @@ const supportedUrl = z.string().trim().refine((value) => {
     return false;
   }
 }, "Masukkan URL https YouTube atau SoundCloud, bukan lokasi file/folder Windows.");
-const inputSchema = z.object({ url: supportedUrl, mode: z.enum(["normal", "fast"]) });
+const inputSchema = z.object({ url: supportedUrl, mode: z.enum(["normal", "fast"]), outputMode: z.enum(["single", "dj"]).default("single"), saveDir: z.string().trim().refine((value) => value === "" || path.isAbsolute(value), "Folder penyimpanan tidak valid.").default("") });
 
 await mkdir(downloadsRoot, { recursive: true });
 await app.register(cors, {
@@ -48,9 +48,9 @@ app.post("/api/downloads", async (request, reply) => {
   const parsed = inputSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: "Masukkan URL YouTube atau SoundCloud yang valid." });
   const id = randomUUID();
-  const job: Job = { id, state: "queued", detail: "Menunggu proses…", percent: 0, files: [] };
+  const destination = parsed.data.saveDir || path.join(downloadsRoot, id);
+  const job: Job = { id, state: "queued", detail: "Menunggu proses…", percent: 0, files: [], destination };
   jobs.set(id, job);
-  const destination = path.join(downloadsRoot, id);
   void (async () => {
     try {
       job.state = "running";
@@ -73,7 +73,7 @@ app.get("/api/downloads/:id", async (request, reply) => {
   const id = (request.params as { id: string }).id;
   const job = jobs.get(id);
   if (!job) return reply.code(404).send({ error: "Job tidak ditemukan." });
-  return { id: job.id, state: job.state, detail: job.detail, percent: job.percent, count: job.files.length, error: job.error };
+  return { id: job.id, state: job.state, detail: job.detail, percent: job.percent, count: job.files.length, destination: job.destination, error: job.error };
 });
 
 app.get("/api/downloads/:id/file", async (request, reply) => {

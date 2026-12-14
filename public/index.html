@@ -15,6 +15,12 @@
         <label class="choice"><input type="radio" name="mode" value="normal" checked /> Normal</label>
         <label class="choice"><input type="radio" name="mode" value="fast" /> 2.5×</label>
       </fieldset>
+      <fieldset><legend>Hasil audio</legend>
+        <label class="choice"><input type="radio" name="outputMode" value="single" checked /> Satu file per lagu</label>
+        <label class="choice"><input type="radio" name="outputMode" value="dj" /> DJ — potong tiap 16 menit</label>
+      </fieldset>
+      <label for="saveDir">Simpan hasil di folder</label>
+      <div class="folder-picker"><input id="saveDir" name="saveDir" readonly placeholder="Folder bawaan aplikasi" /><button id="choose-folder" type="button">Pilih folder</button></div>
       <div class="preset"><strong>Reverb aktif</strong><span>Decay 1.2 · Density .65 · Diffusion .75 · Dry 0 dB · Wet −12 dB</span></div>
       <button id="submit" type="submit">Buat OGG</button>
     </form>
