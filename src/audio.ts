@@ -55,10 +55,12 @@ export async function downloadAndProcess({
     const filters = [
       // Sped-up mode: increase playback rate, so 2.5× also raises the pitch.
       mode === "fast" ? "aresample=48000,asetrate=120000,aresample=48000" : "anull",
-      // Preset reverb: decay 1.2s, density .65, diffusion .75, dry 0 dB, wet -12 dB,
-      // high -4 dB and low -2 dB are approximated with FFmpeg's native filters.
-      "aecho=0.8:0.45:80|160:0.10|0.06",
-      "equalizer=f=180:t=q:w=1:g=-2,equalizer=f=5000:t=q:w=1:g=-4",
+      // Audacity-inspired room reverb: room 10%, pre-delay 8 ms, reverberance 45%,
+      // damping 30%, tone low 45%, tone high 100%, wet/dry gain 0 dB.
+      "aecho=0.75:0.95:8|28|58|105:0.12|0.09|0.06|0.04",
+      "equalizer=f=180:t=q:w=1:g=-2,equalizer=f=5000:t=q:w=1:g=1",
+      // Light automatic denoise, modelled after the 4 dB / sensitivity 4 / smoothing 4 preset.
+      "afftdn=nr=4:nf=-50:tn=1:gs=4",
     ].join(",");
     onProgress({ phase: "processing", percent: Math.round((i / sourceFiles.length) * 100), detail: `Mengonversi ${i + 1}/${sourceFiles.length} ke OGG…` });
     const outputArgs = outputMode === "dj" ? ["-f", "segment", "-segment_time", "960", "-reset_timestamps", "1", output] : [output];
