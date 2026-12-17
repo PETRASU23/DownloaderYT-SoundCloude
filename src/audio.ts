@@ -11,7 +11,7 @@ export type ProgressEvent = {
   detail: string;
 };
 
-const command = (program: string, args: string[], cwd: string, onLine?: (line: string) => void) =>
+const command = (program: string, args: string[], cwd: string, onLine?: (line: string) => void, allowFailure = false) =>
   new Promise<void>((resolve, reject) => {
     const child = spawn(program, args, { cwd, windowsHide: true });
     let stderr = "";
@@ -22,7 +22,7 @@ const command = (program: string, args: string[], cwd: string, onLine?: (line: s
       text.split(/\r?\n/).filter(Boolean).forEach((line: string) => onLine?.(line));
     });
     child.on("error", reject);
-    child.on("close", (code) => code === 0 ? resolve() : reject(new Error(stderr || `${program} exited with ${code}`)));
+    child.on("close", (code) => (code === 0 || allowFailure) ? resolve() : reject(new Error(stderr || `${program} exited with ${code}`)));
   });
 
 const commandOutput = (program: string, args: string[], cwd: string) =>
@@ -60,7 +60,7 @@ export async function downloadAndProcess({
   ], destination, (line) => {
     const match = line.match(/(\d{1,3}(?:\.\d+)?)%/);
     onProgress({ phase: "downloading", percent: match ? Number(match[1]) : null, detail: line });
-  });
+  }, true);
 
   const entries = await readdir(destination, { withFileTypes: true });
   const sourceFiles = entries
