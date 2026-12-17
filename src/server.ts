@@ -36,7 +36,13 @@ const supportedUrl = z.string().trim().refine((value) => {
     return false;
   }
 }, "Masukkan URL https YouTube atau SoundCloud, bukan lokasi file/folder Windows.");
-const inputSchema = z.object({ url: supportedUrl, mode: z.enum(["normal", "fast"]), outputMode: z.enum(["single", "dj"]).default("single"), saveDir: z.string().trim().refine((value) => value === "" || path.isAbsolute(value), "Folder penyimpanan tidak valid.").default("") });
+const playlistId = z.string().trim().regex(/^[A-Za-z0-9_-]{8,}$/, "ID playlist YouTube tidak valid.");
+const inputSchema = z.object({ url: supportedUrl, mode: z.enum(["normal", "fast"]), outputMode: z.enum(["single", "dj"]).default("single"), playlistId: playlistId.optional().or(z.literal("")), saveDir: z.string().trim().refine((value) => value === "" || path.isAbsolute(value), "Folder penyimpanan tidak valid.").default("") });
+
+function isYouTubeMix(url: string, listId?: string) {
+  const id = listId || new URL(url).searchParams.get("list") || "";
+  return id.toUpperCase().startsWith("RD");
+}
 
 await mkdir(downloadsRoot, { recursive: true });
 await app.register(cors, {
@@ -47,15 +53,19 @@ await app.register(fastifyStatic, { root: publicDir, prefix: "/" });
 app.post("/api/downloads", async (request, reply) => {
   const parsed = inputSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: "Masukkan URL YouTube atau SoundCloud yang valid." });
+  if (isYouTubeMix(parsed.data.url, parsed.data.playlistId)) return reply.code(400).send({ error: "YouTube Mix/Radio (ID RD...) berisi rekomendasi dinamis. Gunakan playlist biasa seperti PL... atau PLe..." });
   const id = randomUUID();
-  const destination = parsed.data.saveDir || path.join(downloadsRoot, id);
+  const destination = parsed.data.saveDir ? path.join(parsed.data.saveDir, `OGG Fetcher - ${id}`) : path.join(downloadsRoot, id);
+  const sourceUrl = parsed.data.playlistId
+    ? (() => { const playlistUrl = new URL(parsed.data.url); playlistUrl.searchParams.set("list", parsed.data.playlistId); return playlistUrl.toString(); })()
+    : parsed.data.url;
   const job: Job = { id, state: "queued", detail: "Menunggu proses…", percent: 0, files: [], destination };
   jobs.set(id, job);
   void (async () => {
     try {
       job.state = "running";
       job.files = await downloadAndProcess({
-        ...parsed.data, destination, ytdlpPath, ffmpegPath,
+        ...parsed.data, url: sourceUrl, destination, ytdlpPath, ffmpegPath,
         onProgress: ({ percent, detail }) => { job.percent = percent; job.detail = detail; },
       });
       job.state = "done";

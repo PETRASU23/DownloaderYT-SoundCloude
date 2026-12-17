@@ -25,6 +25,25 @@ const command = (program: string, args: string[], cwd: string, onLine?: (line: s
     child.on("close", (code) => code === 0 ? resolve() : reject(new Error(stderr || `${program} exited with ${code}`)));
   });
 
+const commandOutput = (program: string, args: string[], cwd: string) =>
+  new Promise<string>((resolve, reject) => {
+    const child = spawn(program, args, { cwd, windowsHide: true });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (data) => { stdout += data.toString(); });
+    child.stderr.on("data", (data) => { stderr += data.toString(); });
+    child.on("error", reject);
+    child.on("close", (code) => code === 0 ? resolve(stdout.trim()) : reject(new Error(stderr || `${program} exited with ${code}`)));
+  });
+
+const getDuration = async (ffmpegPath: string, input: string, cwd: string) => {
+  const probePath = path.dirname(ffmpegPath) === "." ? "ffprobe" : path.join(path.dirname(ffmpegPath), "ffprobe.exe");
+  const output = await commandOutput(probePath, ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", input], cwd);
+  const duration = Number.parseFloat(output);
+  if (!Number.isFinite(duration) || duration <= 0) throw new Error("Durasi audio tidak dapat dibaca untuk mode DJ.");
+  return duration;
+};
+
 export async function downloadAndProcess({
   url, mode, outputMode, destination, ytdlpPath, ffmpegPath, onProgress,
 }: {
@@ -51,7 +70,7 @@ export async function downloadAndProcess({
 
   for (let i = 0; i < sourceFiles.length; i++) {
     const input = sourceFiles[i];
-    const output = outputMode === "dj" ? path.join(destination, `.processed-${i}-%03d.ogg`) : path.join(destination, `.processed-${i}.ogg`);
+    const output = path.join(destination, `.processed-${i}.ogg`);
     const filters = [
       // Sped-up mode: increase playback rate, so 2.5× also raises the pitch.
       mode === "fast" ? "aresample=48000,asetrate=120000,aresample=48000" : "anull",
@@ -63,15 +82,30 @@ export async function downloadAndProcess({
       "afftdn=nr=4:nf=-50:tn=1:gs=4",
     ].join(",");
     onProgress({ phase: "processing", percent: Math.round((i / sourceFiles.length) * 100), detail: `Mengonversi ${i + 1}/${sourceFiles.length} ke OGG…` });
-    const outputArgs = outputMode === "dj" ? ["-f", "segment", "-segment_time", "960", "-reset_timestamps", "1", output] : [output];
-    await command(ffmpegPath, ["-y", "-i", input, "-af", filters, "-c:a", "libvorbis", "-q:a", "6", ...outputArgs], destination);
-    await rm(input);
-    const { rename, readdir } = await import("node:fs/promises");
+    const { rename } = await import("node:fs/promises");
     const baseName = path.basename(input, path.extname(input));
     if (outputMode === "dj") {
-      const pieces = (await readdir(destination)).filter((name) => name.startsWith(`.processed-${i}-`) && name.endsWith(".ogg")).sort();
-      for (let pieceIndex = 0; pieceIndex < pieces.length; pieceIndex++) await rename(path.join(destination, pieces[pieceIndex]), path.join(destination, `${baseName} - DJ ${String(pieceIndex + 1).padStart(2, "0")}.ogg`));
-    } else await rename(output, path.join(destination, `${baseName}.ogg`));
+      // Keep 8 seconds of the original track in both adjacent files: 00:00–16:08,
+      // then 16:00–32:08, etc. The opposing fades make that shared section a crossfade.
+      const sourceDuration = await getDuration(ffmpegPath, input, destination);
+      const partSourceLength = 16 * 60 + 8;
+      const partAdvance = 16 * 60;
+      const speedFactor = mode === "fast" ? 2.5 : 1;
+      const fadeDuration = 8 / speedFactor;
+      for (let start = 0, part = 1; start < sourceDuration; start += partAdvance, part++) {
+        const sourceLength = Math.min(partSourceLength, sourceDuration - start);
+        const outputLength = sourceLength / speedFactor;
+        const crossfade = [filters];
+        if (start > 0) crossfade.push(`afade=t=in:st=0:d=${Math.min(fadeDuration, outputLength)}`);
+        if (sourceDuration - start > partSourceLength) crossfade.push(`afade=t=out:st=${Math.max(0, outputLength - fadeDuration)}:d=${fadeDuration}`);
+        const partOutput = path.join(destination, `${baseName} - Part ${String(part).padStart(2, "0")}.ogg`);
+        await command(ffmpegPath, ["-y", "-i", input, "-ss", String(start), "-t", String(sourceLength), "-af", crossfade.join(","), "-c:a", "libvorbis", "-q:a", "6", partOutput], destination);
+      }
+    } else {
+      await command(ffmpegPath, ["-y", "-i", input, "-af", filters, "-c:a", "libvorbis", "-q:a", "6", output], destination);
+      await rename(output, path.join(destination, `${baseName}.ogg`));
+    }
+    await rm(input);
   }
   onProgress({ phase: "processing", percent: 100, detail: "Selesai diproses" });
   return (await readdir(destination)).filter((name) => name.toLowerCase().endsWith(".ogg")).map((name) => path.join(destination, name));

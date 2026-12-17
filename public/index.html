@@ -11,13 +11,15 @@
     <form id="form">
       <label for="url">Tautan video, lagu, atau playlist</label>
       <input id="url" name="url" required type="url" placeholder="https://…" />
+      <label for="playlistId">ID playlist YouTube <small>(opsional)</small></label>
+      <input id="playlistId" name="playlistId" placeholder="Contoh: PLeZDwKV-F0UE" pattern="[A-Za-z0-9_-]{8,}" />
       <fieldset><legend>Kecepatan</legend>
         <label class="choice"><input type="radio" name="mode" value="normal" checked /> Normal</label>
         <label class="choice"><input type="radio" name="mode" value="fast" /> 2.5× + pitch naik</label>
       </fieldset>
       <fieldset><legend>Hasil audio</legend>
         <label class="choice"><input type="radio" name="outputMode" value="single" checked /> Satu file per lagu</label>
-        <label class="choice"><input type="radio" name="outputMode" value="dj" /> DJ — potong tiap 16 menit</label>
+        <label class="choice"><input type="radio" name="outputMode" value="dj" /> DJ — part 16 menit + crossfade 8 dtk</label>
       </fieldset>
       <label for="saveDir">Simpan hasil di folder</label>
       <div class="folder-picker"><input id="saveDir" name="saveDir" readonly placeholder="Folder bawaan aplikasi" /><button id="choose-folder" type="button">Pilih folder</button></div>
